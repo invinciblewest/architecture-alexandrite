@@ -1,0 +1,22 @@
+@startuml
+title Update Order Status + Cache Invalidation
+
+actor Operator as Op
+participant "Shop API" as Shop
+participant "MES / CRM / Orchestrator" as Core
+database "Redis Cache" as Redis
+
+Op -> Shop : POST /orders/{id}/status (newStatus)
+Shop -> Core : Update status(orderId, newStatus)
+
+alt Success
+  Core --> Shop : OK (status updated)
+  Shop -> Redis : DEL order:card:v{ver}:{orderId}
+  Shop -> Redis : INCR orders:list:ver
+  Shop --> Op : 200 OK
+else Error
+  Core --> Shop : Error
+  Shop --> Op : 4xx/5xx
+end
+
+@enduml

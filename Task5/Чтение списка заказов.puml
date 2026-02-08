@@ -1,0 +1,23 @@
+@startuml
+title Read Orders List (Cache-Aside)
+
+actor Operator as Op
+participant "Shop API" as Shop
+database "Redis Cache" as Redis
+database "DB / MES" as Source
+
+Op -> Shop : GET /orders?filters&page
+Shop -> Redis : GET orders:list:v{ver}:hash(filters,page)
+
+alt Cache HIT
+  Redis --> Shop : list payload
+  Shop --> Op : 200 OK (list from cache)
+else Cache MISS
+  Redis --> Shop : null
+  Shop -> Source : Query orders list (filters,page)
+  Source --> Shop : list payload
+  Shop -> Redis : SET orders:list:v{ver}:hash(...) = payload\nTTL=60-120s
+  Shop --> Op : 200 OK (list from source)
+end
+
+@enduml
